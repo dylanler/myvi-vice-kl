@@ -1,0 +1,23 @@
+{
+  "name": "myvi-vice-kl-midnight",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/racing-sans-one": "^5.3.1",
+    "@fontsource-variable/saira": "^5.3.1",
+    "three": "^0.183.2"
+  },
+  "devDependencies": {
+    "@types/three": "^0.183.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.1"
+  }
+}
