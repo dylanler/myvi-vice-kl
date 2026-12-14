@@ -115,7 +115,7 @@ export function drawStunt(flight:Flight|null,link:DriftLink,x:number,z:number,vz
 
 type Dot={x:number,z:number,kind:string,dir?:number}
 const radar=$<HTMLCanvasElement>('radar')
-const ctx=radar.getContext('2d',{alpha:false,willReadFrequently:true})!
+const ctx=radar.getContext('2d',{willReadFrequently:true})!
 export function drawMap(x:number,z:number,heading:number,dots:Dot[],target?:{x:number,z:number}){
   ctx.setTransform(2,0,0,2,radar.width/2,radar.height/2)
   ctx.fillStyle='#494365';ctx.fillRect(-100,-100,200,200)

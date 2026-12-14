@@ -51,7 +51,7 @@ em{font-style:normal;color:var(--pink);background:linear-gradient(175deg,#ffb17c
 #chain{margin-top:.18rem;letter-spacing:.03em}
 #rate{color:var(--cyan)}
 #landing{color:var(--gold);margin-top:.2rem}
-#chain:after{content:'';display:block;background:var(--cyan);height:.14rem;margin-top:.22rem;transform:scaleX(var(--life));transform-origin:right}
+#chain:after{content:'';display:block;background:var(--cyan);height:max(3px,.14rem);margin-top:.22rem;box-shadow:0 0 0 1px #0c0925;transform:scaleX(var(--life));transform-origin:right}
 #hud:has(#combo:not([hidden])) #chain:after{visibility:hidden}
 #topright{display:flex;align-items:center;gap:.82rem;position:absolute;right:var(--gap);top:var(--gap)}
 #radio,#pause{height:2.91rem;border-radius:2rem}
@@ -112,7 +112,7 @@ em{font-style:normal;color:var(--pink);background:linear-gradient(175deg,#ffb17c
 #shout,#combo,h2,#race strong{font:400 1.92rem/1 'Racing Sans One';text-shadow:.07em .08em #180d31,-.04em -.02em #190e2d;letter-spacing:-.025em;text-transform:uppercase}
 #caption{margin-top:.34rem;padding:.28rem .736rem;display:inline-block;background:#110d2ac7;color:white;font:800 italic 1rem/1.29 'Barlow';border-radius:.28rem;letter-spacing:.08em}
 #caption:empty{display:none}
-#combo{top:22%;color:var(--gold);font-size:1.45rem;white-space:nowrap}
+#combo{top:22%;color:var(--gold);font-size:1.45rem;white-space:nowrap;background:#0c0925cf;border-radius:.35rem;padding:.3rem .66rem}
 #combo:after{content:'';display:block;background:currentColor;height:.17rem;margin-top:.23rem;transform:scaleX(var(--life));transform-origin:left}
 #race{top:1.6rem;background:linear-gradient(90deg,transparent,#171033f5 17% 83%,transparent);padding:.6rem 3.75rem;font:800 1.22rem/1.35 var(--slant);white-space:nowrap}
 #timer{color:var(--gold);margin-right:1rem}
