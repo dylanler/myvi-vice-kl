@@ -1,6 +1,38 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DriftLink,Flight,gravity,nextRamp,ramps,rampHeight,rampLength,rings} from '../src/stunts.ts'
+import {DriftLink,Flight,StuntChain,comboWindow,gravity,linkBonus,nextRamp,ramps,rampHeight,rampLength,rings} from '../src/stunts.ts'
+
+test('air and drift scale with the chain, roll and link bonuses bank exactly once',()=>{
+  const chain=new StuntChain()
+  let total=650
+  total+=chain.step(1,325)
+  total+=chain.bonus(2000,true)
+  total+=chain.step(.5,0)
+  assert.equal(chain.next,3)
+  total+=chain.step(.25,400)
+  total+=chain.step(.25,400)
+  assert.equal(chain.multiplier,3)
+  total+=chain.bonus(linkBonus)
+  assert.equal(chain.banked,325+2000+600+1200)
+  assert.equal(total,650+chain.banked)
+  total+=chain.step(comboWindow,0)
+  assert.equal(total,4775)
+  assert.equal(chain.banked,0)
+  assert.equal(chain.next,1)
+})
+
+test('the displayed next rate caps at eight and resets on a crash',()=>{
+  const chain=new StuntChain()
+  for(let i=1;i<=10;i++){
+    const expected=Math.min(i,8)
+    assert.equal(chain.next,expected)
+    assert.equal(chain.step(.5,200),100*expected)
+    chain.step(.1,0)
+  }
+  chain.reset()
+  assert.equal(chain.life,0)
+  assert.equal(chain.step(1,325),325)
+})
 
 function jump(index,speed,tapOffset=Infinity,offset=0,hz=120){
   const r=ramps[index]

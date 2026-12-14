@@ -25,7 +25,8 @@ export class Soundtrack {
     this.music=ctx.createGain()
     this.music.gain.value=0
     this.speech=ctx.createGain()
-    this.speech.gain.value=1.95
+    // The mastered voice plays at unity over the ducked instrumental.
+    this.speech.gain.value=1
     this.filter.connect(this.music).connect(output)
     this.speech.connect(output)
     this.tune(0)

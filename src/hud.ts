@@ -1,7 +1,7 @@
 import {pi,clamp} from './mesh'
-import {DriftLink,Flight,comboWindow,linkBonus,ramps,rampLength,rings} from './stunts'
+import {DriftLink,Flight,StuntChain,comboWindow,linkBonus,ramps,rampLength,rings} from './stunts'
 export const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
-export const stations=['KL City-Pop FM','Bukit Bintang Phonk','2AM Mamak Lo-Fi','Radio Off']
+export const presets=['EQ · Original','EQ · Bass Boost','EQ · Mamak Lo-Fi','Music off']
 export const cameras=['Chase','Bumper','Orbit','Cinematic']
 export const fmt=(n:number)=>Math.round(n).toLocaleString('en-US')
 const notices=$('notices')
@@ -22,9 +22,7 @@ export function updateNotice(dt:number){
   }
 }
 const dial=$<HTMLCanvasElement>('dial')
-const dc=dial.getContext('2d')!
-dc.scale(2,2)
-dc.translate(130,130)
+const dc=dial.getContext('2d',{willReadFrequently:true})!
 const arc=(v:number)=>pi*(.785+v*1.43)
 const spectrum=dc.createLinearGradient(-111,0,111,0)
 spectrum.addColorStop(0,'#ffe17c')
@@ -37,6 +35,7 @@ function gauge(from:number,to:number,r:number,width:number,c:string|CanvasGradie
   dc.lineWidth=width;dc.strokeStyle=c;dc.stroke()
 }
 let prevSpeed=-1,prevBoost=-1,prevGear=''
+dial.addEventListener('contextrestored',()=>{prevSpeed=-1})
 export function drawSpeed(v:number,boost:number){
   const speed=Math.round(Math.abs(v))
   const gear=v<-.8?'R':v<=.8?'N':String(clamp(Math.ceil(v/38),1,6))
@@ -47,6 +46,8 @@ export function drawSpeed(v:number,boost:number){
   const ratio=clamp(speed/240,0,1)
   $('gear').textContent=gear
   $('speed').textContent=String(speed).padStart(3,'0')
+  // Context restoration resets the drawing state, including the origin.
+  dc.setTransform(2,0,0,2,dial.width/2,dial.height/2)
   dc.clearRect(-130,-130,260,260)
   gauge(0,1,119,1,'#fff8')
   gauge(0,1,111,7,'#120d26')
@@ -68,21 +69,25 @@ export function drawSpeed(v:number,boost:number){
   dc.shadowBlur=0
 }
 
-const wanted=$('wanted')
-const stars=wanted.querySelectorAll('svg')
-export function drawStats(heat:number,drift:number){
-  const level=Math.ceil(heat)
-  if(wanted.getAttribute('aria-valuenow')!==String(level)){
-    wanted.setAttribute('aria-valuenow',String(level))
-    stars.forEach((star,i)=>star.classList.toggle('lit',i<level))
-  }
-  $('driftpoints').textContent=fmt(drift)
+const stats=$('stats'),chainPanel=$('chain')
+export function drawStats(total:number,chain:StuntChain,walking:boolean){
+  stats.hidden=total===0
+  if(stats.hidden)return
+  const points=fmt(total)
+  if($('points').textContent!==points)$('points').textContent=points
+  chainPanel.hidden=walking||chain.life===0
+  if(chainPanel.hidden)return
+  const banked=fmt(chain.banked)
+  if($('banked').textContent!==banked)$('banked').textContent=banked
+  const rate=chain.duration?'Drift & air ×'+chain.multiplier:'Next drift / air ×'+chain.next
+  if($('rate').textContent!==rate)$('rate').textContent=rate
+  chainPanel.style.setProperty('--life',String(chain.life/comboWindow))
 }
 const cue=$('ringCue')
 const cursor=$('cursor')
 const trick=$('trick')
 const counter=$('combo')
-export function drawStunt(flight:Flight|null,link:DriftLink,x:number,z:number,vz:number,combo:number,life:number,streak:number){
+export function drawStunt(flight:Flight|null,link:DriftLink,x:number,z:number,vz:number){
   const index=flight?.index??ramps.findIndex(r=>{
     const ahead=(r.z-z)*r.dir
     return vz*r.dir>8&&ahead>=-rampLength/2&&ahead<48&&Math.abs(r.x-x)<4.8
@@ -98,20 +103,20 @@ export function drawStunt(flight:Flight|null,link:DriftLink,x:number,z:number,vz
     const eta=(rings[index].z-z)/vz
     cursor.style.left=clamp(78-eta*83,0,99)+'%'
   }
-  counter.hidden=life===0||!cue.hidden
+  counter.hidden=!link.active||!cue.hidden
   if(!counter.hidden){
     const hint=link.committed?'Straighten up':'Link a drift'
-    const text=link.active?hint+'  +'+fmt(linkBonus):fmt(combo)+' PTS  ×'+streak
+    const text=hint+' for +'+fmt(linkBonus)
     if(counter.textContent!==text)counter.textContent=text
-    counter.style.setProperty('--life',String(link.active?link.fraction:life/comboWindow))
+    counter.style.setProperty('--life',String(link.fraction))
   }
 }
 
 type Dot={x:number,z:number,kind:string,dir?:number}
 const radar=$<HTMLCanvasElement>('radar')
-const ctx=radar.getContext('2d')!
-ctx.scale(2,2);ctx.translate(100,100)
+const ctx=radar.getContext('2d',{alpha:false,willReadFrequently:true})!
 export function drawMap(x:number,z:number,heading:number,dots:Dot[],target?:{x:number,z:number}){
+  ctx.setTransform(2,0,0,2,radar.width/2,radar.height/2)
   ctx.fillStyle='#494365';ctx.fillRect(-100,-100,200,200)
   const scale=.89
   ctx.save()
@@ -182,9 +187,11 @@ export function drawMap(x:number,z:number,heading:number,dots:Dot[],target?:{x:n
   ctx.save();ctx.shadowColor='#ff2887';ctx.shadowBlur=13
   ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(8.9,9);ctx.lineTo(0,5.6);ctx.lineTo(-8.9,9);ctx.closePath()
   ctx.fillStyle='white';ctx.fill();ctx.strokeStyle='#ff2887';ctx.lineWidth=2.8;ctx.stroke();ctx.restore()
+  // Give a pinned destination priority over north when bearings coincide.
   const [nx,nz]=rotate(0,-99)
+  $('area').textContent=Math.abs(x-96)<8&&Math.abs(z)<110?'Saloma Link':Math.abs(x)>218||Math.abs(z)>220?'Jalan Duta':z<-111?'KLCC':x>64?'Ampang':x<-58?'Jalan Alor':z>87?'Pudu':'Bukit Bintang'
+  if(icons.some(([x,y])=>Math.hypot(x-nx,y-nz)<20))return
   ctx.fillStyle='#080918';ctx.beginPath();ctx.arc(nx,nz,10,0,pi*2);ctx.fill()
   ctx.fillStyle='#ffd067';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 14px Barlow, sans-serif'
   ctx.fillText('N',nx,nz+1)
-  $('area').textContent=Math.abs(x-96)<8&&Math.abs(z)<110?'Saloma Link':Math.abs(x)>218||Math.abs(z)>220?'Jalan Duta':z<-111?'KLCC':x>64?'Ampang':x<-58?'Jalan Alor':z>87?'Pudu':'Bukit Bintang'
 }

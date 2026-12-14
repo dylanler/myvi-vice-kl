@@ -64,7 +64,9 @@ export function polygon(g:T.Object3D,p:Paint,points:Point[]){
 }
 export function art(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void){
   const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h;draw(canvas.getContext('2d')!)
+  canvas.width=w;canvas.height=h
+  // Keep the source pixels available for texture uploads after a GPU reset.
+  draw(canvas.getContext('2d',{willReadFrequently:true})!)
   const tex=new T.CanvasTexture(canvas)
   tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
   return tex

@@ -116,6 +116,14 @@ export function streetProbe(renderer:T.WebGLRenderer,type:T.TextureDataType){
   let filtered:T.WebGLRenderTarget|undefined
   let face=0,lastUpdate=0
   const capture=new T.Vector3()
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{
+    // The filtered reflections live on the GPU. Recapture all six faces
+    // before displaying the first restored frame, even when parked.
+    scene.environment=null
+    filtered?.dispose()
+    filtered=undefined
+    face=0
+  })
   return (body:T.Object3D,sky:T.Object3D,time:number)=>{
     if(!face&&filtered){
       if(time-lastUpdate<.16||capture.distanceToSquared(body.position)<9&&time-lastUpdate<2.5)return

@@ -8,7 +8,7 @@ function setup(t){
   const node=()=>({
     gain:{setTargetAtTime(value){this.value=value}},
     frequency:{},
-    connect(destination){return destination},
+    connect(destination){this.destination=destination;return destination},
     start(){played.push(this)},
     stop(){this.stopped=true}
   })
@@ -46,6 +46,32 @@ test('score loops alone and the first success waits for the intro',async t=>{
   assert.ok(played[0].stopped&&played[2].stopped)
   tracks.start()
   assert.deepEqual(played.slice(3).map(s=>s.buffer),['/score.mp3','/intro.mp3'])
+})
+
+test('EQ presets share one loop and the voice stays at unity during ducking',async t=>{
+  const {tracks,played,resolve}=setup(t)
+  tracks.start()
+  await resolve('/score.mp3')
+  const eq=played[0].destination
+  const music=eq.destination.gain
+  const normal=music.value
+  assert.equal(eq.gain.value,0)
+  tracks.tune(1)
+  assert.equal(eq.type,'lowshelf')
+  assert.ok(eq.gain.value>0)
+  tracks.tune(2)
+  assert.equal(eq.type,'lowpass')
+  assert.equal(played.length,1)
+  await resolve('/intro.mp3')
+  assert.equal(played[1].destination.gain.value,1)
+  assert.ok(music.value>0&&music.value<normal)
+  tracks.tune(3)
+  assert.equal(music.value,0)
+  played[1].onended()
+  assert.equal(music.value,0)
+  tracks.tune(0)
+  assert.equal(music.value,normal)
+  assert.equal(played.length,2)
 })
 
 test('delayed downloads respect pause, restart and mute',async t=>{

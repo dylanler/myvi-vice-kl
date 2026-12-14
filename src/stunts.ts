@@ -12,6 +12,39 @@ export const comboWindow=2.4
 export const linkBonus=1200
 const buffer=.30, grace=.17, perfect=.095
 
+// Points are paid immediately. Only continuous airtime and drift earnings
+// scale with the chain, while landings and links pay a fixed bonus.
+export class StuntChain {
+  banked=0
+  life=0
+  duration=0
+  multiplier=0
+  get next(){return Math.min(this.multiplier+1,8)}
+  reset(){
+    this.banked=this.life=this.duration=this.multiplier=0
+  }
+  bonus(points:number,roll=false){
+    this.banked+=points
+    this.life=comboWindow
+    if(roll)this.multiplier=this.next
+    return points
+  }
+  step(dt:number,pointsPerSecond:number){
+    if(pointsPerSecond===0){
+      this.duration=0
+      this.life=Math.max(0,this.life-dt)
+      if(!this.life)this.reset()
+      return 0
+    }
+    if(!this.duration)this.multiplier=this.next
+    this.duration+=dt
+    this.life=comboWindow
+    const points=dt*pointsPerSecond*this.multiplier
+    this.banked+=points
+    return points
+  }
+}
+
 // Enter the slide before the combo expires. A sustained slide extends the
 // window until the driver catches it, or a collision cancels the attempt.
 export class DriftLink {

@@ -1,19 +1,18 @@
-import './style.css'
 import * as T from 'three'
 import { clamp,pi,radial,scene } from './mesh'
-import { camera,forward,playerPos,render,baseFov,resize,roadUniforms } from './render'
+import { camera,forward,playerPos,render,renderer,baseFov,resize,roadUniforms } from './render'
 import { createCity, obstacles, visibility } from './city'
 import { createMyvi } from './myvi'
 import { gatesRoute, finishMarker, routeDirection } from './mission'
 import { prizes,roadHeight,setupStreets,setupTraffic,tollLight,traffic } from './streets'
-import { DriftLink,Flight,comboWindow,gravity,linkBonus,nextRamp,ramps,rampLength,rampHeight } from './stunts'
+import { DriftLink,Flight,StuntChain,gravity,linkBonus,nextRamp,ramps,rampLength,rampHeight } from './stunts'
 import { createRings } from './rings'
-import { $,cameras,drawMap,drawSpeed,drawStats,drawStunt,fmt,notify,stations,updateNotice } from './hud'
+import { $,cameras,drawMap,drawSpeed,drawStats,drawStunt,fmt,notify,presets,updateNotice } from './hud'
 import { Sound } from './audio'
 import { makeWalker } from './walk'
 import { marks,tails } from './trails'
 
-await Promise.all([document.fonts.load('900 90px "Barlow Condensed"'),document.fonts.ready])
+await Promise.allSettled([document.fonts.load('900 90px "Barlow Condensed"'),document.fonts.ready])
 const car=createMyvi()
 createCity()
 setupStreets()
@@ -25,6 +24,10 @@ const walker=makeWalker()
 let pos=playerPos,walking=false,parkedHeading=0
 function onFoot(leave:boolean){
   walking=leave
+  $('more').hidden=walking
+  showTray(false)
+  chain.reset()
+  link.cancel()
   walker.root.visible=walking
   if(walking){
     parkedHeading=heading
@@ -79,11 +82,7 @@ let speed=0,heading=0,motion=0,steer=0,vertical=0
 let camHeading=0,camIndex=0,camLift=0,shake=0
 let orbitYaw=0,orbitHeight=.29,dragId=-1,dragTime=0
 let cameraY=0,clearance=12,simTime=0,groundPitch=0
-let heat=0,quiet=0,driftScore=0
-function addHeat(amount:number){
-  heat=clamp(heat+amount,0,5)
-  quiet=0
-}
+let driftScore=0
 let charge=100,turbo=false,flashing=0,hazards=false,braking=false
 let driving=false,drifting=false,flying=false,airtime=0
 let rampIndex=-1,bridge=false
@@ -93,7 +92,7 @@ let landed=0,landingGlow=0,rollBank=0,rush=0
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const stampCount=()=>ramps.filter((_,i)=>landed & (1<<i)).length
 let crashCooldown=0,toll=0,arm=0,score=0
-let combo=0,comboLife=0,streak=0,stuntTime=0
+const chain=new StuntChain()
 let elapsed=0,mission=-1,remaining=0,startedAt=0
 let bestScore=0,bestTime=0
 try{
@@ -116,7 +115,7 @@ function reset(){
   speed=heading=motion=steer=vertical=camHeading=camIndex=camLift=shake=0
   turbo=braking=flying=drifting=driving=bridge=false
   airtime=0
-  cameraY=groundPitch=orbitYaw=dragTime=heat=quiet=0
+  cameraY=groundPitch=orbitYaw=dragTime=0
   clearance=12;orbitHeight=.29
   marks.reset();tails.reset()
   traffic.forEach((a,i)=>{
@@ -131,7 +130,8 @@ function reset(){
   hazards=false
   sound.reset()
   rampIndex=-1;charge=100
-  combo=comboLife=streak=stuntTime=0
+  chain.reset()
+  showTray(false)
   crashCooldown=1
   car.shell.rotation.set(0,0,0)
 }
@@ -186,10 +186,9 @@ function updateRace(dt:number){
   $('target').textContent=routeDirection(goal.x-pos.x,goal.z-pos.z,heading)
 }
 function radio(){
-  sound.station=(sound.station+1)%stations.length
-  $('station').textContent=stations[sound.station]
+  sound.station=(sound.station+1)%presets.length
+  $('station').textContent=presets[sound.station]
   $('equalizer').classList.toggle('muted',sound.station===3)
-  notify(stations[sound.station],'Radio • '+(sound.station===3?'OFF':'0'+(sound.station+1)),'#ff66b1')
 }
 function switchCamera(){
   if(walking){notify("On foot","E to return to the car");return}
@@ -214,14 +213,20 @@ function flash(){
   notify(count?'BOSSKU!':'HIGH BEAMS!',count?'Bagi laluan!  +'+count*100:'Lampu tinggi','#ffde33',1.16)
   score+=count*100
 }
+function showTray(open:boolean){
+  $('tray').hidden=!open
+  $('more').setAttribute('aria-expanded',String(open))
+  $('hazardButton').setAttribute('aria-pressed',String(hazards))
+}
 function pause(value:boolean){
   if(value===menu.open)return
+  showTray(false)
   input.clear()
   document.querySelectorAll('#touch .active').forEach(el=>el.classList.remove('active'))
   sound.pause(value)
   if(value){
     save()
-    $('records').textContent='Score '+fmt(score)+'   •   Best '+fmt(bestScore)+(bestTime?'   •   Delivery '+bestTime.toFixed(2)+'s':'')
+    $('records').textContent='Total '+fmt(score)+'  •  Drift '+fmt(driftScore)+'  •  Best '+fmt(bestScore)+(bestTime?'  •  Delivery '+bestTime.toFixed(2)+'s':'')
     $('stamps').textContent='Terbang KL  •  '+stampCount()+' / '+ramps.length+' rings'
     $('camera').textContent=cameras[camIndex]+' cam'
     menu.showModal()
@@ -231,6 +236,7 @@ function pause(value:boolean){
   }
 }
 function action(key:string){
+  if(!loading.hidden)return
   sound.unlock()
   if(key==='Escape'||key==='KeyP'){pause(!menu.open);return}
   if(menu.open)return
@@ -244,7 +250,11 @@ function action(key:string){
   switch(key){
     case 'KeyE':switchWalk();break
     case 'KeyF':flash();break
-    case 'KeyG':hazards=!hazards;notify(hazards?'DOUBLE SIGNAL':'Hazards off',hazards?'Parking anywhere mode':'','#ffba3b',1.12);break
+    case 'KeyG':
+      hazards=!hazards
+      $('hazardButton').setAttribute('aria-pressed',String(hazards))
+      notify(hazards?'DOUBLE SIGNAL':'Hazards off',hazards?'Parking anywhere mode':'','#ffba3b',1.12)
+      break
     case 'KeyH':sound.effect('horn');notify('PON PON!','Steady lah','#ffc82a',.72);break
     case 'KeyR':radio();break
     case 'KeyC':switchCamera();break
@@ -273,12 +283,24 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>input.delete(e.code))
 function background(){
-  if(driving||walking||mission>=0||sound.unlocked)pause(true)
+  if(loading.hidden&&(driving||walking||mission>=0||sound.unlocked))pause(true)
   input.clear()
 }
 window.addEventListener('blur',background)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)background()})
-window.addEventListener('pointerdown',()=>sound.unlock())
+window.addEventListener('pointerdown',event=>{
+  if(loading.hidden)sound.unlock()
+  if(!$('tray').hidden&&!(event.target as Element).closest('#tray,#more'))showTray(false)
+})
+$('more').onclick=()=>showTray($('tray').hidden)
+for(const button of document.querySelectorAll<HTMLButtonElement>('#tray button')){
+  button.onclick=()=>{
+    const key=button.dataset.action!
+    action(key)
+    input.delete(key)
+    showTray(false)
+  }
+}
 $('radio').onclick=radio
 $('mission').onclick=switchMission
 $('pause').onclick=$('controls').onclick=()=>pause(true)
@@ -302,12 +324,11 @@ function collision(strength:number){
   if(strength>5&&crashCooldown<=0){
     flight=null
     link.cancel()
-    if(!walking)addHeat(Math.min(.95,strength*.032))
     sound.effect('crash')
     shake=Math.min(.325,strength/115)
     crashCooldown=.87
     notify('ADUHAI!','Careful sikit, boss','#ff659f',.92)
-    streak=0;comboLife=0;combo=0
+    chain.reset()
   }
 }
 function trafficStep(dt:number){
@@ -380,9 +401,7 @@ function land(run:Flight){
   const complete=fresh&&stampCount()===ramps.length
   const points=reward.points+(complete?8000:0)
   charge=Math.min(100,charge+reward.charge)
-  score+=points
-  combo+=points
-  if(run.rolling)streak=Math.min(streak+1,8)
+  score+=chain.bonus(points,run.rolling)
   link.arm()
   landingGlow=1
   sound.effect(complete?'win':'land')
@@ -447,8 +466,6 @@ function jump(dt:number){
 }
 function step(dt:number){
   simTime+=dt
-  quiet+=dt
-  if(quiet>4.2)heat=Math.max(0,heat-.22*dt)
   if(walking){
     const direction=Number(down('KeyW','ArrowUp'))-Number(down('KeyS','ArrowDown'))
     if(direction)sound.start()
@@ -509,7 +526,6 @@ function step(dt:number){
   jump(dt)
   contacts()
   trafficStep(dt)
-  if(drifting||speedAbs>37||turbo)addHeat(dt*((drifting?.41:0)+(speedAbs>37?.35:0)+(turbo?.26:0)))
   if(!flying&&flight){
     land(flight)
     flight=null
@@ -517,26 +533,18 @@ function step(dt:number){
   const roll=car.shell.rotation.z
   marks.step(simTime,pos,heading,groundPitch,roll,drifting)
   tails.step(simTime,pos,heading,car.shell.rotation.x,roll,speed>13||turbo&&speed>4,flight?.angle)
-  const stunt=drifting||airtime>.135
-  if(stunt){
-    if(stuntTime===0){
-      streak=Math.min(streak+1,8)
-      if(drifting&&!link.active)notify(streak>2?'KING OF THE ROAD!':'DRIFT PADU!','Keep it sideways','#ff64ac',1.25)
-    }
-    stuntTime+=dt
-    if(drifting&&stuntTime>=.6)sound.payoff()
-    const points=dt*(flying?325:120+Math.abs(slip)*speedAbs*9)*streak
-    if(drifting)driftScore+=points
-    score+=points;combo+=points
-    comboLife=comboWindow
-  }else{
-    stuntTime=0
-    comboLife=Math.max(0,comboLife-dt)
-    if(!comboLife)streak=combo=0
+  if(drifting&&!chain.duration&&!link.active){
+    notify(chain.next>2?'KING OF THE ROAD!':'DRIFT PADU!','Keep it sideways','#ff64ac',1.25)
+  }
+  const rate=drifting?120+Math.abs(slip)*speedAbs*9:airtime>.135?325:0
+  const points=chain.step(dt,rate)
+  score+=points
+  if(drifting){
+    driftScore+=points
+    if(chain.duration>=.6)sound.payoff()
   }
   if(link.step(dt,drifting,speed,slip)){
-    score+=linkBonus
-    combo+=linkBonus
+    score+=chain.bonus(linkBonus)
     sound.effect('link')
     notify('SAMBUNG!','Ring + clean drift  •  +'+fmt(linkBonus),'#ff76c3')
   }
@@ -673,11 +681,9 @@ function followCamera(dt:number){
 
 function ui(dt:number){
   updateNotice(dt)
-  drawStunt(flight,link,pos.x,pos.z,-speed*Math.cos(motion),combo,walking?0:comboLife,streak)
+  drawStunt(flight,link,pos.x,pos.z,-speed*Math.cos(motion))
   drawSpeed(speed*3.6,charge)
-  drawStats(heat,driftScore)
-  $('score').hidden=score===0
-  $('score').textContent=fmt(score)+' PTS'
+  drawStats(score,chain,walking)
   const nearest=mission<0?nextRamp(pos.x,pos.z,landed):-1
   drawMap(pos.x,pos.z,heading,[
     ...prizes.filter(p=>!p.timeout),
@@ -687,13 +693,45 @@ function ui(dt:number){
     ...(mission>=0?[{...gatesRoute[mission],kind:'flag'}]:[])
   ],gatesRoute[mission])
 }
+const loading=$('loading')
+let lost=false,resumeMenu=false
+function graphicsLost(){
+  if(lost)return
+  lost=true
+  resumeMenu=resumeMenu||menu.open||driving||walking||mission>=0||sound.unlocked
+  menu.close()
+  input.clear()
+  sound.pause(true)
+  $('status').textContent='Restoring graphics…'
+  $('retry').hidden=false
+  loading.hidden=false
+}
+renderer.domElement.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  graphicsLost()
+})
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+  resize(.79)
+  lost=false
+  last=performance.now()
+})
 let last=performance.now(),frameBudget=0,frames=0,reduced=false
 function frame(now:number){
+  if(!menu.open&&!document.hidden&&!lost){
+    try{
+      if(renderer.getContext().isContextLost())graphicsLost()
+      else drawFrame(now)
+    }catch(error){
+      if(!renderer.getContext().isContextLost())throw error
+      graphicsLost()
+    }
+  }
   requestAnimationFrame(frame)
-  if(menu.open||document.hidden)return
+}
+function drawFrame(now:number){
   const delta=Math.max(.001,(now-last)*.001)
   const slow=flight?.rolling&&flight.progress<1&&mission<0&&!reducedMotion.matches
-  const dt=clamp(delta,.001,.16)*(slow?.64:1)
+  const dt=resumeMenu?0:clamp(delta,.001,.16)*(slow?.64:1)
   last=now
   elapsed+=dt
   if(!reduced){
@@ -711,7 +749,12 @@ function frame(now:number){
   ui(dt)
   sound.update(Math.abs(speed),drifting,down('KeyW','ArrowUp'),turbo,walking)
   render(car.root,elapsed)
+  if(!loading.hidden&&!renderer.getContext().isContextLost()){
+    loading.hidden=true
+    if(resumeMenu)pause(true)
+    else if(sound.paused)sound.pause(false)
+    resumeMenu=false
+  }
 }
 camera.fov=baseFov()
 frame(last)
-$('loading').hidden=true
