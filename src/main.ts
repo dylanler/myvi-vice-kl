@@ -407,9 +407,7 @@ function land(run:Flight){
   sound.effect(complete?'win':'land')
   sound.payoff()
   if(fresh)save()
-  notify(complete?'RAJA TERBANG!':reward.title,
-    '+'+fmt(points)+'  •  +'+reward.charge+'% turbo  •  '+stampCount()+'/'+ramps.length+' rings',
-    run.perfect||complete?'#ffdd49':'#47ffff',2)
+  $('landing').textContent=(complete?'RAJA TERBANG!':reward.title)+' +'+fmt(points)
 }
 function jump(dt:number){
   let ground=0,slope=0

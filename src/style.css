@@ -50,6 +50,7 @@ em{font-style:normal;color:var(--pink);background:linear-gradient(175deg,#ffb17c
 #points{font:850 1.65rem/1.15 var(--slant);transform:skewX(-9deg)}
 #chain{margin-top:.18rem;letter-spacing:.03em}
 #rate{color:var(--cyan)}
+#landing{color:var(--gold);margin-top:.2rem}
 #chain:after{content:'';display:block;background:var(--cyan);height:.14rem;margin-top:.22rem;transform:scaleX(var(--life));transform-origin:right}
 #hud:has(#combo:not([hidden])) #chain:after{visibility:hidden}
 #topright{display:flex;align-items:center;gap:.82rem;position:absolute;right:var(--gap);top:var(--gap)}

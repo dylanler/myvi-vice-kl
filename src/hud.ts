@@ -104,6 +104,7 @@ export function drawStunt(flight:Flight|null,link:DriftLink,x:number,z:number,vz
     cursor.style.left=clamp(78-eta*83,0,99)+'%'
   }
   counter.hidden=!link.active||!cue.hidden
+  $('landing').hidden=!link.active
   if(!counter.hidden){
     const hint=link.committed?'Straighten up':'Link a drift'
     const text=hint+' for +'+fmt(linkBonus)
