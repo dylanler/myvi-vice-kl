@@ -55,7 +55,7 @@ function pair(capacity:number,lifetime:number,light:boolean){
       stamps.array.fill(-lifetime)
       stamps.needsUpdate=true
     },
-    step(time:number,pos:T.Vector3,heading:number,pitch:number,roll:number,active:boolean){
+    step(time:number,pos:T.Vector3,heading:number,pitch:number,roll:number,active:boolean,spin=0){
       material.uniforms.now.value=time
       mesh.visible=active||time-previous<lifetime
       if(!active){connected=false;return}
@@ -65,8 +65,10 @@ function pair(capacity:number,lifetime:number,light:boolean){
       for(let i=0;i<4;i++){
         const side=i<2?-1:1
         const offset=i%2?width:-width
-        const across=x*side+(light?0:offset)
-        const y=pos.y-z*Math.sin(pitch)+(light?.94+offset+roll*across:.028)
+        // Follow both lamps through a roll about the centre of the cabin.
+        const lampY=.14+offset+roll*x*side-z*Math.sin(pitch)
+        const across=light?x*side*Math.cos(spin)-lampY*Math.sin(spin):x*side+offset
+        const y=pos.y+(light?.8+lampY*Math.cos(spin)+x*side*Math.sin(spin):.028-z*Math.sin(pitch))
         end.set(pos.x-z*sin+across*cos,y,pos.z+z*cos+across*sin)
         if(connected){
           const k=index*4+i%2

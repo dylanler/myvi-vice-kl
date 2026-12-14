@@ -1,4 +1,5 @@
-// Music and vehicle effects are synthesized locally after the first interaction.
+import {Soundtrack} from './soundtrack'
+
 export class Sound {
   private ctx?:AudioContext
   private master!:GainNode
@@ -7,18 +8,36 @@ export class Sound {
   private exhaust!:OscillatorNode
   private noise!:AudioBuffer
   private skid!:GainNode
+  private wind!:GainNode
+  private tracks?:Soundtrack
   private step=0
   private next=0
-  station=0
+  private channel=0
+  get station(){return this.channel}
+  set station(value:number){
+    this.channel=value
+    this.tracks?.tune(value)
+  }
+  get unlocked(){return !!this.ctx}
+  start(){this.tracks?.start()}
+  payoff(){this.tracks?.payoff()}
+  reset(){
+    this.tracks?.reset()
+    this.step=this.next=0
+  }
   muted=false
   paused=false
 
   unlock(){
+    if(document.hidden||this.paused)return
     if(!this.ctx){
       const ctx=this.ctx=new AudioContext()
       this.master=ctx.createGain()
-      this.master.gain.value=.38
+      this.master.gain.value=this.muted?0:.38
       this.master.connect(ctx.destination)
+      this.tracks=new Soundtrack(ctx,this.master)
+      this.tracks.tune(this.station)
+      this.tracks.setMuted(this.muted)
       this.motor=ctx.createOscillator();this.motor.type='sawtooth'
       this.exhaust=ctx.createOscillator();this.exhaust.type='triangle'
       this.motorGain=ctx.createGain();this.motorGain.gain.value=.095
@@ -38,17 +57,23 @@ export class Sound {
       band.type='bandpass';band.frequency.value=1220;band.Q.value=4
       this.skid=ctx.createGain();this.skid.gain.value=0
       tires.connect(band).connect(this.skid).connect(this.master);tires.start()
+      const air=ctx.createBiquadFilter()
+      air.type='bandpass';air.frequency.value=540;air.Q.value=.6
+      this.wind=ctx.createGain();this.wind.gain.value=0
+      tires.connect(air).connect(this.wind).connect(this.master)
     }
     if(this.ctx.state==='suspended'&&!this.paused)void this.ctx.resume()
   }
   pause(paused:boolean){
     this.paused=paused
+    this.tracks?.setPaused(paused)
     if(!this.ctx)return
     if(paused)void this.ctx.suspend()
     else void this.ctx.resume()
   }
   toggle(){
     this.muted=!this.muted
+    this.tracks?.setMuted(this.muted)
     if(this.ctx)this.master.gain.setTargetAtTime(this.muted?0:.38,this.ctx.currentTime,.016)
   }
   private tone(hz:number,length:number,amount:number,wave:OscillatorType,time:number,end?:number){
@@ -70,10 +95,35 @@ export class Sound {
     src.connect(filter).connect(gain).connect(this.master)
     src.start(time);src.stop(time+len)
   }
-  effect(s:'horn'|'toll'|'flash'|'pickup'|'crash'|'win'|'fail'|'jump'|'turbo'){
-    if(!this.ctx)return
+  effect(s:'horn'|'toll'|'flash'|'pickup'|'crash'|'win'|'fail'|'jump'|'turbo'|'ring'|'roll'|'land'|'link'){
+    if(!this.ctx||this.muted||this.paused)return
     const now=this.ctx.currentTime
     switch(s){
+      case 'link':
+        for(const [i,hz] of [554,740,988,1109].entries())this.tone(hz,.33,.2,'triangle',now+i*.067)
+        break
+      case 'ring':
+        for(const [i,hz] of [740,1109,1480].entries())this.tone(hz,.32,.18,'sine',now+i*.048)
+        break
+      case 'roll':{
+        const air=this.ctx.createBufferSource(),sweep=this.ctx.createBiquadFilter(),gain=this.ctx.createGain()
+        air.buffer=this.noise
+        sweep.type='bandpass'
+        sweep.frequency.setValueAtTime(310,now)
+        sweep.frequency.exponentialRampToValueAtTime(2700,now+.23)
+        sweep.frequency.exponentialRampToValueAtTime(190,now+.65)
+        gain.gain.setValueAtTime(.001,now)
+        gain.gain.linearRampToValueAtTime(.51,now+.23)
+        gain.gain.exponentialRampToValueAtTime(.001,now+.67)
+        air.connect(sweep).connect(gain).connect(this.master)
+        air.start(now);air.stop(now+.68)
+        break
+      }
+      case 'land':
+        this.tone(157,.32,.58,'sine',now,39)
+        this.percussion(now,430,.23,.155)
+        this.tone(554,.37,.12,'triangle',now+.07,740)
+        break
       case 'horn':
         for(const hz of [378,478])this.tone(hz,.42,.164,'square',now,hz*.97)
         break
@@ -129,7 +179,8 @@ export class Sound {
     this.exhaust.frequency.setTargetAtTime(rpm*2.012,t,.063)
     this.motorGain.gain.setTargetAtTime(walking?0:(accelerate?.205:.079)+(boost?.072:0),t,.081)
     this.skid.gain.setTargetAtTime(slip?.47:0,t,.044)
-    if(this.station===3||this.muted)return
+    this.wind.gain.setTargetAtTime(walking?0:.27*(speed/60)**2,t,.13)
+    if(this.station===3||this.muted||!this.tracks?.fallback)return
     this.next=Math.max(t,this.next)
     while(this.next<t+.147){
       this.beat(this.next,this.step++)

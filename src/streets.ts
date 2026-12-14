@@ -3,13 +3,7 @@ import {art,batch,beam,box,clamp,cyl,glow,group,mesh,painted,pi,pick,plane,polyg
 import {label} from './myvi'
 import {cyan,pink} from './art'
 
-export const ramps=[
-  {x:-3.15,z:-46,dir:-1},{x:9.1,z:64,dir:1},
-  {x:-99.15,z:45,dir:-1},{x:-184,z:-139,dir:1},
-  {x:183,z:145,dir:-1},{x:195,z:-68,dir:1},
-  {x:284,z:-36,dir:-1},{x:-291,z:144,dir:-1}
-]
-export const rampLength=12, rampHeight=3.25
+import {ramps,rampLength,rampHeight} from './stunts'
 export function roadHeight(x:number,z:number){
   if(Math.abs(x-96)>6.48)return 0
   return clamp((166-Math.abs(z))*.139,0,7.5)
@@ -194,8 +188,10 @@ export function setupTraffic(){
   add('Bezza',0,false,1,12,9.15)
   add('Grab',0,false,1,-6,3.2)
   add('Axia',0,false,-1,-19,3.15)
-  add('RapidKL',0,true,-1,18,8.9)
-  add('Bezza',0,true,1,-26,3.05)
+  // Let the crossing traffic clear the launch lane just before a boosted
+  // start. A player driving straight from reset can reach the first ring.
+  add('RapidKL',0,true,-1,4,8.9)
+  add('Bezza',0,true,1,-13,3.05)
   for(let i=-3;i<=3;i++)for(const horizontal of [false,true])for(let j=0;j<4;j++){
     if(i===0&&j===1)continue
     const at=range(-288,288)

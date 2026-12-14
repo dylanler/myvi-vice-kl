@@ -127,6 +127,45 @@ const flame=new T.ShaderMaterial({
       gl_FragColor=vec4(col,1.-smoothstep(.23,.97,t));
     }`
 })
+// The tiger is only revealed mid-roll. Mirror each half of the livery so
+// the eyes and stripes stay crisp even when seen at a steep angle.
+function skidPlate(chassis:T.Group){
+  const tiger=painted(art(512,512,c=>{
+    c.fillStyle='#101126'
+    c.fillRect(0,0,512,512)
+    c.translate(256,245)
+    function facet(colour:string,...xy:number[]){
+      c.beginPath()
+      for(let i=0;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1])
+      c.closePath()
+      c.fillStyle=colour
+      c.fill()
+    }
+    for(const side of [-1,1]){
+      c.save()
+      c.scale(side,1)
+      facet('#ff4277',110,-139,214,-192,175,-71)
+      facet('#ff9221',-1,-126,73,-177,168,-105,219,42,106,163,-1,219)
+      facet('#ffd33a',0,-118,61,-146,135,-86,0,109)
+      facet('#15132d',19,-55,101,-97,50,-102,68,-172)
+      facet('#15132d',44,49,131,-73,177,-98,142,-23,184,-15,88,39)
+      facet('#15132d',83,86,214,14,155,90,104,101,99,148,-1,224,-1,83)
+      facet('#2afffc',55,21,136,-36,108,10)
+      facet('#fff9e4',0,71,47,39,142,69,70,95,51,171,25,112,0,97)
+      facet('#fb275a',-1,58,40,63,0,102)
+      c.restore()
+    }
+  }))
+  box(chassis,black,0,.175,0,1.61,.092,3.65,.035)
+  plane(chassis,tiger,0,.112,0,1.37,1.37).rotation.x=pi/2
+  for(const s of [-1,1]){
+    box(chassis,'#34fcff',s*.738,.111,0,.036,.024,2.03)
+    beam(chassis,silver,[s*.4,.123,.74],[s*.64,.145,1.87],.043)
+    beam(chassis,silver,[s*.72,.105,-.77],[s*.21,.105,-1.46],.043)
+    for(let i=0;i<5;i++)box(chassis,rubber,0,.11,s*(.81+i*.18),.69,.076,.095)
+  }
+}
+
 export function createMyvi(){
   const root=group(scene),shell=group(root)
   const wheels:T.Group[]=[],steering:T.Group[]=[]
@@ -144,6 +183,7 @@ export function createMyvi(){
     body.push([[0,t+.028,z],[-w*.83,t,z],[-w*.95,t-.038,z],[-w,t-.131,z],[-w*.998,t-.174,z],[-w*.972,b+.29,z],[-w*.989,b+.18,z],[-w*.955,b+.04,z],[-w*.86,b,z],[0,b,z],[w*.86,b,z],[w*.955,b+.04,z],[w*.989,b+.18,z],[w*.972,b+.29,z],[w*.998,t-.174,z],[w,t-.131,z],[w*.95,t-.038,z],[w*.83,t,z]])
   }
   skin(chassis,yellow,body,true)
+  skidPlate(chassis)
   polygon(chassis,yellow,body[0]);polygon(chassis,yellow,body.at(-1)!)
   const cabin:Point[][]=[]
   for(const [z,w,h] of [[-1.17,.88,.94],[-.343,.743,1.536],[-.19,.731,1.584],[.16,.733,1.61],[1.16,.732,1.611],[1.413,.747,1.58],[1.57,.773,1.49],[1.77,.833,1.24],[1.9,.885,1.012]]){

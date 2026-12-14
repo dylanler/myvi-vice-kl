@@ -38,21 +38,38 @@ export function createPipeline(renderer:T.WebGLRenderer){
       }
     `
   })
+  const rush={value:0},impact={value:0}
   const finish=new T.ShaderMaterial({
     vertexShader,depthTest:false,depthWrite:false,
     uniforms:{
       source:{value:target.texture},
+      rush,impact,
       nearGlow:{value:levels[0].texture},midGlow:{value:levels[1].texture},
       halo:{value:levels[2].texture},haze:{value:levels[3].texture}
     },
     fragmentShader:`
       varying vec2 vUv;
       uniform sampler2D source,nearGlow,midGlow,halo,haze;
+      uniform float rush,impact;
       void main(){
         vec3 rgb=texture2D(source,vUv).rgb;
         vec3 glow=texture2D(nearGlow,vUv).rgb*.042+texture2D(midGlow,vUv).rgb*.068
                  +texture2D(halo,vUv).rgb*.096+texture2D(haze,vUv).rgb*.125;
         vec2 center=vUv-.5;
+        // Pull neon along the vanishing lines. Keep the car and the next
+        // intersection sharp even under full boost.
+        vec2 ray=vUv-vec2(.5,.64);
+        float edge=smoothstep(.29,.57,length(ray*vec2(1.,.78)));
+        float speed=edge*(rush+impact*.48);
+        if(speed>.01){
+          vec2 stepUV=ray*.021*speed;
+          vec3 streak=texture2D(source,vUv-stepUV).rgb+
+                      texture2D(source,vUv-stepUV*2.).rgb+
+                      texture2D(source,vUv-stepUV*3.).rgb;
+          rgb=mix(rgb,streak/3.,.51*speed);
+          glow+=texture2D(midGlow,vUv-stepUV*4.).rgb*speed*.21;
+        }
+        glow+=vec3(.03,.41,.56)*impact*edge;
         gl_FragColor=vec4((rgb+glow)*(1.03-.68*dot(center,center)),1.);
         #include <tonemapping_fragment>
         float y=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
@@ -64,7 +81,8 @@ export function createPipeline(renderer:T.WebGLRenderer){
   })
   const quad=new FullScreenQuad(blur)
   function resize(w:number,h:number){
-    target.samples=w*h>2300000?Math.min(2,renderer.capabilities.maxSamples):Math.min(4,renderer.capabilities.maxSamples)
+    const samples=w*h>2300000||matchMedia('(pointer: coarse)').matches?2:4
+    target.samples=Math.min(samples,renderer.capabilities.maxSamples)
     target.setSize(w,h)
     mirror.setSize(Math.ceil(w*.5),Math.ceil(h*.5))
     levels.forEach((level,i)=>level.setSize(Math.ceil(w/(3<<i)),Math.ceil(h/(3<<i))))
@@ -86,7 +104,7 @@ export function createPipeline(renderer:T.WebGLRenderer){
     renderer.setRenderTarget(null)
     quad.render(renderer)
   }
-  return {resize,draw,mirror,type}
+  return {resize,draw,mirror,type,rush,impact}
 }
 
 // Stagger cube faces across frames, publishing only complete, filtered captures.

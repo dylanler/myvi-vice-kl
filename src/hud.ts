@@ -1,4 +1,5 @@
 import {pi,clamp} from './mesh'
+import {DriftLink,Flight,comboWindow,linkBonus,ramps,rampLength,rings} from './stunts'
 export const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 export const stations=['KL City-Pop FM','Bukit Bintang Phonk','2AM Mamak Lo-Fi','Radio Off']
 export const cameras=['Chase','Bumper','Orbit','Cinematic']
@@ -77,7 +78,36 @@ export function drawStats(heat:number,drift:number){
   }
   $('driftpoints').textContent=fmt(drift)
 }
-type Dot={x:number,z:number,kind:string}
+const cue=$('ringCue')
+const cursor=$('cursor')
+const trick=$('trick')
+const counter=$('combo')
+export function drawStunt(flight:Flight|null,link:DriftLink,x:number,z:number,vz:number,combo:number,life:number,streak:number){
+  const index=flight?.index??ramps.findIndex(r=>{
+    const ahead=(r.z-z)*r.dir
+    return vz*r.dir>8&&ahead>=-rampLength/2&&ahead<48&&Math.abs(r.x-x)<4.8
+  })
+  cue.hidden=index<0||!!(flight&&!flight.open&&!flight.hit)
+  if(!cue.hidden){
+    let label=''
+    if(flight?.rolling)label=flight.perfect?'PERFECT!':'BARREL ROLL'
+    else if(flight?.hit&&!flight.open)label='RING CLEAR!'
+    if(trick.textContent!==label)trick.textContent=label
+    // The centre mark is the crossing instant. The blue shoulders of
+    // the gold timing zone include the early buffer and late grace.
+    const eta=(rings[index].z-z)/vz
+    cursor.style.left=clamp(78-eta*83,0,99)+'%'
+  }
+  counter.hidden=life===0||!cue.hidden
+  if(!counter.hidden){
+    const hint=link.committed?'Straighten up':'Link a drift'
+    const text=link.active?hint+'  +'+fmt(linkBonus):fmt(combo)+' PTS  ×'+streak
+    if(counter.textContent!==text)counter.textContent=text
+    counter.style.setProperty('--life',String(link.active?link.fraction:life/comboWindow))
+  }
+}
+
+type Dot={x:number,z:number,kind:string,dir?:number}
 const radar=$<HTMLCanvasElement>('radar')
 const ctx=radar.getContext('2d')!
 ctx.scale(2,2);ctx.translate(100,100)
@@ -121,18 +151,19 @@ export function drawMap(x:number,z:number,heading:number,dots:Dot[],target?:{x:n
   for(const p of dots.slice().reverse()){
     let [ax,bz]=rotate(p.x-x,p.z-z)
     const dist=Math.hypot(ax,bz)
-    if((dist>89&&p.kind!=='flag')||dist<14)continue
+    if((dist>89&&p.kind!=='flag'&&p.kind!=='next')||dist<14)continue
     if(dist>89){ax*=89/dist;bz*=89/dist}
     if(icons.some(([x,y])=>Math.hypot(x-ax,y-bz)<(p.kind==='rm'?13:20)))continue
     if(p.kind!=='rm')icons.push([ax,bz])
     ctx.save();ctx.translate(ax,bz)
-    const cup=p.kind==='cup',ramp=p.kind==='ramp',flag=p.kind==='flag'
+    const cup=p.kind==='cup',ramp=p.dir!==undefined,flag=p.kind==='flag'
     if(cup||ramp||flag){
-      ctx.fillStyle=ramp?'#ff2686':cup?'#4ef3e9':'#ffcf33'
-      ctx.strokeStyle='#100c31';ctx.lineWidth=2.7
+      ctx.fillStyle=p.kind==='cleared'?'#6b6a98':ramp?'#ff2686':cup?'#4ef3e9':'#ffcf33'
+      ctx.strokeStyle=p.kind==='next'&&dist>89?'#fff6ad':'#100c31';ctx.lineWidth=2.7
       ctx.beginPath();ctx.arc(0,0,10.8,0,pi*2);ctx.fill();ctx.stroke()
       ctx.fillStyle=ctx.strokeStyle='#100e29'
       if(ramp){
+        ctx.rotate(-heading+(p.dir===1?pi:0))
         for(const y of [-4,1]){
           ctx.beginPath();ctx.moveTo(-5,y+3.5);ctx.lineTo(0,y);ctx.lineTo(5,y+3.5);ctx.stroke()
         }

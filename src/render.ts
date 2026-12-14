@@ -14,7 +14,8 @@ let renderScale=1
 export function resize(scale=renderScale){
   renderScale=scale
   const w=innerWidth,h=innerHeight
-  const factor=Math.min(devicePixelRatio,2,Math.sqrt(4608000/(w*h)))*scale
+  const maxDpr=matchMedia('(pointer: coarse)').matches?1.6:2
+  const factor=Math.min(devicePixelRatio,maxDpr,Math.sqrt(4608000/(w*h)))*scale
   camera.aspect=w/h
   camera.updateProjectionMatrix()
   renderer.setPixelRatio(factor)
@@ -51,8 +52,8 @@ const sky = mesh(scene,new T.SphereGeometry(495,48,32),new T.ShaderMaterial({
     void main(){
       vec3 d=normalize(eye);
       float y=max(0.,d.y);
-      vec3 col=mix(vec3(1.08,.31,.33),vec3(.42,.195,.69),smoothstep(-.035,.2,y));
-      col=mix(col,vec3(.089,.116,.315),smoothstep(.08,.54,y));
+      vec3 col=mix(vec3(1.08,.29,.36),vec3(.32,.13,.57),smoothstep(-.035,.2,y));
+      col=mix(col,vec3(.045,.089,.279),smoothstep(.08,.54,y));
       col=mix(col,vec3(.048,.036,.142),smoothstep(.44,.9,y));
       vec2 uv=d.xz/(max(.01,y)+.025);
       float c=cloud(uv*vec2(2.6,6.9)+24.);
@@ -62,7 +63,8 @@ const sky = mesh(scene,new T.SphereGeometry(495,48,32),new T.ShaderMaterial({
       vec3 s=texture2D(noiseTex,(floor(sp)+.5)/512.).xyz;
       col+=smoothstep(.943,1.,s.x)*(1.-smoothstep(.001,.185,length(fract(sp)-.5)))*.95;
       float r=distance(d,normalize(vec3(-.118,.361,-1.)));
-      col+=vec3(.78,.44,.235)*exp(-r*13.);
+      col+=vec3(.48,.56,.89)*exp(-r*12.);
+      col+=vec3(.16,.21,.39)*exp(-abs(r-.079)*240.);
       float dust=cloud(d.xy*135.);
       col=mix(col,vec3(1.65,1.41,.99)-dust*vec3(.2,.39,.58),1.-smoothstep(.042,.044,r));
       gl_FragColor=vec4(pow(max(col,vec3(0.)),vec3(2.2)),1.);
@@ -71,11 +73,12 @@ const sky = mesh(scene,new T.SphereGeometry(495,48,32),new T.ShaderMaterial({
 }))
 sky.renderOrder=8
 asphalt.renderOrder=7
-scene.fog=new T.FogExp2('#77469b',.00368)
+scene.fog=new T.FogExp2('#623d96',.00368)
 const mirrorMatrix=new T.Matrix4()
 export const playerPos=new T.Vector3()
 export const forward=new T.Vector2()
 export const roadUniforms={
+  rush:pipeline.rush,impact:pipeline.impact,
   mirrorMap:{value:mirrorRT.texture},textureMatrix:{value:mirrorMatrix},
   noiseTex:{value:noise},car:{value:playerPos},front:{value:forward},beams:{value:1.},braking:{value:0.}
 }
@@ -132,6 +135,7 @@ const road=new T.ShaderMaterial({
     uniform vec2 front;
     uniform float beams;
     uniform float braking;
+    uniform float rush,impact;
     varying vec3 world;
     varying vec4 ref;
     float band(float x,float a,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(x-a));}
@@ -199,7 +203,13 @@ const road=new T.ShaderMaterial({
       col+=vec3(1.,.004,.028)*exp(-pow(abs(abs(side)-.78)*2.,2.)-abs(ahead+2.)*.86)*(.39+braking)*atGround;
       float shade=length(vec2(side*.81,ahead*.43));
       col*=mix(1.,.07+.93*smoothstep(.71,1.29,shade),atGround);
-      col+=vec3(.29,.002,.35)*exp(-abs(shade-.95)*6.)*atGround;
+      vec3 neon=mix(vec3(.29,.002,.35),vec3(.04,.63,1.3),rush);
+      col+=neon*exp(-abs(shade-.95)*4.)*atGround;
+      col+=vec3(.04,.47,1.1)*rush*exp(-abs(side)*1.9-abs(ahead+2.6)*.78)*atGround;
+      if(impact>0.){
+        float wave=length(delta)-(1.-impact)*13.;
+        col+=vec3(.12,1.5,1.85)*impact*exp(-abs(wave)*2.9);
+      }
       col*=1.-.86*exp(-pow(abs(abs(side)-.92),2.)*21.-pow(abs(abs(ahead)-1.30),2.)*5.)*atGround;
       col=mix(col,vec3(.114,.041,.31),smoothstep(68.,360.,dist));
       gl_FragColor=vec4(col,1.);
