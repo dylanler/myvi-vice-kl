@@ -68,7 +68,7 @@ function switchWalk(){
     return
   }
   onFoot(!walking)
-  notify(walking?'JOM JALAN!':'BACK IN THE MYVI',walking?'WASD to walk • E to return':'','#44fbea')
+  notify(walking?'LET’S WALK!':'BACK IN THE MYVI',walking?'WASD to walk • E to return':'','#44fbea')
 }
 const sound=new Sound()
 const input=new Set<string>()
@@ -158,7 +158,7 @@ function updateRace(dt:number){
   if(mission<0)return
   remaining-=dt
   if(remaining<=0){
-    missionMode(false);notify('ROTI DAH SEJUK!','Time’s up • M to retry','#ff4e87',3)
+    missionMode(false);notify('THE ROTI’S COLD!','Time’s up • M to retry','#ff4e87',3)
     sound.effect('fail');return
   }
   let goal=gatesRoute[mission]
@@ -210,7 +210,7 @@ function flash(){
     a.yieldTime=3.6
     count++
   }
-  notify(count?'BOSSKU!':'HIGH BEAMS!',count?'Bagi laluan!  +'+count*100:'Lampu tinggi','#ffde33',1.16)
+  notify(count?'MAKE WAY!':'HIGH BEAMS!',count?'Lane clear!  +'+count*100:'Lights flashed','#ffde33',1.16)
   score+=count*100
 }
 function showTray(open:boolean){
@@ -255,11 +255,11 @@ function action(key:string){
       $('hazardButton').setAttribute('aria-pressed',String(hazards))
       notify(hazards?'DOUBLE SIGNAL':'Hazards off',hazards?'Parking anywhere mode':'','#ffba3b',1.12)
       break
-    case 'KeyH':sound.effect('horn');notify('PON PON!','Steady lah','#ffc82a',.72);break
+    case 'KeyH':sound.effect('horn');notify('HONK HONK!','Easy there, boss','#ffc82a',.72);break
     case 'KeyR':radio();break
     case 'KeyC':switchCamera();break
     case 'KeyM':switchMission();break
-    case 'KeyX':missionMode(false);reset();notify('BALIK MAMAK!','Car reset','#45ffeb');break
+    case 'KeyX':missionMode(false);reset();notify('BACK AT THE MAMAK!','Car reset','#45ffeb');break
   }
   input.add(key)
 }
@@ -327,7 +327,7 @@ function collision(strength:number){
     sound.effect('crash')
     shake=Math.min(.325,strength/115)
     crashCooldown=.87
-    notify('ADUHAI!','Careful sikit, boss','#ff659f',.92)
+    notify('OUCH!','Careful, boss','#ff659f',.92)
     chain.reset()
   }
 }
@@ -386,14 +386,14 @@ function contacts(){
   if(Math.abs(pos.x)>299||Math.abs(pos.z)>299){
     pos.x=clamp(pos.x,-298.95,298.95);pos.z=clamp(pos.z,-298.95,298.95)
     speed*=-.214;collision(Math.abs(speed)*4)
-    notify('HUJUNG JALAN','Turn back into KL','#ffd025')
+    notify('END OF THE ROAD','Turn back into KL','#ffd025')
   }
 }
 
 function land(run:Flight){
   const reward=run.reward()
   if(!reward){
-    notify('LANDING PADU!',run.distance(pos.z)>0?'More turbo to reach the ring':'Aim for the centre','#43fff3')
+    notify('STUCK IT!',run.distance(pos.z)>0?'More turbo to reach the ring':'Aim for the centre','#43fff3')
     return
   }
   const fresh=!(landed & (1<<run.index))
@@ -407,7 +407,7 @@ function land(run:Flight){
   sound.effect(complete?'win':'land')
   sound.payoff()
   if(fresh)save()
-  $('landing').textContent=(complete?'RAJA TERBANG!':reward.title)+' +'+fmt(points)
+  $('landing').textContent=(complete?'KING OF THE SKY!':reward.title)+' +'+fmt(points)
 }
 function jump(dt:number){
   let ground=0,slope=0
@@ -455,7 +455,7 @@ function jump(dt:number){
   if(pos.y<=ground+.061&&vertical<=0){
     if(flying&&airtime>.35){
       shake=.109
-      if(!flight)notify(airtime>1.4?'KING OF THE ROAD!':'LANDING PADU!',airtime.toFixed(2)+'s airtime','#43fff3')
+      if(!flight)notify(airtime>1.4?'KING OF THE ROAD!':'STUCK IT!',airtime.toFixed(2)+'s airtime','#43fff3')
     }
     flying=false;vertical=airtime=0;pos.y=ground
   }
@@ -532,7 +532,7 @@ function step(dt:number){
   marks.step(simTime,pos,heading,groundPitch,roll,drifting)
   tails.step(simTime,pos,heading,car.shell.rotation.x,roll,speed>13||turbo&&speed>4,flight?.angle)
   if(drifting&&!chain.duration&&!link.active){
-    notify(chain.next>2?'KING OF THE ROAD!':'DRIFT PADU!','Keep it sideways','#ff64ac',1.25)
+    notify(chain.next>2?'KING OF THE ROAD!':'SLICK DRIFT!','Keep it sideways','#ff64ac',1.25)
   }
   const rate=drifting?120+Math.abs(slip)*speedAbs*9:airtime>.135?325:0
   const points=chain.step(dt,rate)
@@ -544,11 +544,11 @@ function step(dt:number){
   if(link.step(dt,drifting,speed,slip)){
     score+=chain.bonus(linkBonus)
     sound.effect('link')
-    notify('SAMBUNG!','Ring + clean drift  •  +'+fmt(linkBonus),'#ff76c3')
+    notify('LINKED!','Ring + clean drift  •  +'+fmt(linkBonus),'#ff76c3')
   }
   if(toll<=0&&Math.abs(pos.x)<13.6&&Math.abs(pos.z+150)<12.49){
     toll=2.3;sound.effect('toll');score+=150
-    if(landingGlow===0)notify('BEEP!','SmartTAG • TOL PERCUMA  +150','#40ffff')
+    if(landingGlow===0)notify('BEEP!','SmartTAG • FREE TOLL  +150','#40ffff')
   }
   if(Math.abs(pos.z+150)>9||Math.abs(pos.x)>13.6)toll=Math.max(0,toll-dt)
   arm=approach(arm,toll>0?1:0,17,dt)
@@ -622,7 +622,7 @@ function effects(dt:number){
       p.timeout=24
       charge=clamp(charge+(drink?55:22),0,100)
       score+=drink?500:200
-      notify(drink?'TEH AIS KAW!':'DUIT MASUK!',drink?'+55% Turbo   +500':'+22% Turbo   +200',drink?'#33eee9':'#ffdf44',1.22)
+      notify(drink?'STRONG ICED TEA!':'CASH IN!',drink?'+55% Turbo   +500':'+22% Turbo   +200',drink?'#33eee9':'#ffdf44',1.22)
       sound.effect('pickup')
     }
   }

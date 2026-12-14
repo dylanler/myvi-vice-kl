@@ -152,7 +152,7 @@ export class Flight {
   reward(){
     if(!this.hit)return null
     if(this.perfect)return {title:'PERFECT ROLL!',points:2000,charge:50}
-    if(this.rolling)return {title:'PUSING PADU!',points:1200,charge:35}
-    return {title:'TERBANG KL!',points:500,charge:20}
+    if(this.rolling)return {title:'BARREL ROLL!',points:1200,charge:35}
+    return {title:'FLYING OVER KL!',points:500,charge:20}
   }
 }
